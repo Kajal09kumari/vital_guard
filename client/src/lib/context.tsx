@@ -10,11 +10,13 @@ export interface User {
 }
 
 export interface Vital {
-  type: "heart_rate" | "blood_pressure" | "glucose";
+  type: "heart_rate" | "blood_pressure" | "glucose" | "oxygen" | "sleep";
   value: string | number;
   unit: string;
   timestamp: Date;
   status: "normal" | "warning" | "critical";
+  label?: string; // e.g. "Pre-meal", "Post-meal"
+  trend?: string; // e.g. "+2% vs last week"
 }
 
 export interface Medicine {
@@ -51,6 +53,8 @@ interface AppContextType {
   removeMedicine: (id: string) => void;
   addFamilyMember: (member: Omit<FamilyMember, "id">) => void;
   removeFamilyMember: (id: string) => void;
+  notifications: string[]; // Add notifications
+  addNotification: (msg: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -58,29 +62,41 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true); // Simulate initial load
-  const [isWatchConnected, setIsWatchConnected] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isWatchConnected, setIsWatchConnected] = useState(true); // Default to connected for "look like this"
+  const [notifications, setNotifications] = useState<string[]>([]);
+  
   const [medicines, setMedicines] = useState<Medicine[]>([
     { id: "1", name: "Metformin", dosage: "500mg", frequency: "Daily", time: "08:00" },
     { id: "2", name: "Lisinopril", dosage: "10mg", frequency: "Daily", time: "20:00" },
   ]);
+  
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([
     { id: "1", name: "Sarah (Wife)", relation: "Wife", permissions: { viewVitals: true, viewReports: true, viewMedicines: true } }
   ]);
+
   const [vitals, setVitals] = useState<Vital[]>([
-    { type: "heart_rate", value: 72, unit: "BPM", timestamp: new Date(), status: "normal" },
-    { type: "blood_pressure", value: "120/80", unit: "mmHg", timestamp: new Date(), status: "normal" },
-    { type: "glucose", value: 95, unit: "mg/dL", timestamp: new Date(), status: "normal" },
+    { type: "heart_rate", value: 73, unit: "BPM", timestamp: new Date(), status: "normal", trend: "- 0% vs last week" },
+    { type: "blood_pressure", value: "116/79", unit: "mmHg", timestamp: new Date(), status: "normal", trend: "↓ 2% vs last week" },
+    { type: "glucose", value: 105, unit: "mg/dL", timestamp: new Date(), status: "normal", label: "Sweat Patch" },
+    { type: "oxygen", value: 98, unit: "%", timestamp: new Date(), status: "normal", trend: "- 0% vs last week" },
+    { type: "sleep", value: 6.5, unit: "HRS", timestamp: new Date(), status: "warning", trend: "↓ 1.5h vs last week" },
   ]);
+  
   const { toast } = useToast();
 
-  // Simulate loading user from "Cyber Database"
+  // Simulate loading user
   useEffect(() => {
     const timer = setTimeout(() => {
       const storedUser = localStorage.getItem("vitalguard_user");
       if (storedUser) {
         setUser(JSON.parse(storedUser));
         setIsAuthenticated(true);
+      } else {
+         // Auto-login for demo purposes if no user, to show the dashboard immediately as per request "make it look like this"
+         const demoUser = { id: "123", name: "John Doe", email: "john@vitalguard.com", role: "user" as const };
+         setUser(demoUser);
+         setIsAuthenticated(true);
       }
       setIsLoading(false);
     }, 1000);
@@ -94,14 +110,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       interval = setInterval(() => {
         setVitals(prev => prev.map(v => {
           if (v.type === "heart_rate") {
-            const val = 60 + Math.floor(Math.random() * 40);
-            return { ...v, value: val, status: val > 90 ? "warning" : "normal", timestamp: new Date() };
+            const val = 70 + Math.floor(Math.random() * 10);
+            return { ...v, value: val, status: val > 100 ? "warning" : "normal" };
           }
-          if (v.type === "glucose") {
-            const val = 80 + Math.floor(Math.random() * 40);
-            return { ...v, value: val, status: val > 115 ? "warning" : "normal", timestamp: new Date() };
+           if (v.type === "glucose") {
+            // Slight fluctuations
+            const val = 100 + Math.floor(Math.random() * 10);
+            return { ...v, value: val, status: val > 140 ? "warning" : "normal" };
           }
-          // BP stays relatively stable for demo
           return v;
         }));
       }, 3000);
@@ -111,8 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string) => {
     setIsLoading(true);
-    // Mock API call to Cyber Database
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await new Promise(resolve => setTimeout(resolve, 1000));
     const newUser: User = { id: "123", name: "John Doe", email, role: "user" };
     setUser(newUser);
     setIsAuthenticated(true);
@@ -131,8 +146,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toggleWatchConnection = () => {
     setIsWatchConnected(!isWatchConnected);
     toast({
-      title: !isWatchConnected ? "Smartwatch Connected" : "Smartwatch Disconnected",
-      description: !isWatchConnected ? "Receiving live vitals from patch sensor" : "Stream paused",
+      title: !isWatchConnected ? "Patch Connected" : "Patch Disconnected",
+      description: !isWatchConnected ? "Receiving live vitals" : "Stream paused",
     });
   };
 
@@ -156,11 +171,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setFamilyMembers(familyMembers.filter(m => m.id !== id));
     toast({ title: "Family Member Removed" });
   };
+  
+  const addNotification = (msg: string) => {
+    setNotifications(prev => [msg, ...prev]);
+  };
 
   return (
     <AppContext.Provider value={{
-      user, isAuthenticated, isLoading, vitals, medicines, familyMembers, isWatchConnected,
-      login, logout, toggleWatchConnection, addMedicine, removeMedicine, addFamilyMember, removeFamilyMember
+      user, isAuthenticated, isLoading, vitals, medicines, familyMembers, isWatchConnected, notifications,
+      login, logout, toggleWatchConnection, addMedicine, removeMedicine, addFamilyMember, removeFamilyMember, addNotification
     }}>
       {children}
     </AppContext.Provider>
