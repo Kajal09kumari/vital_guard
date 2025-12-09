@@ -6,6 +6,7 @@ import { AppProvider, useApp } from "@/lib/context";
 
 import AuthPage from "@/pages/Auth";
 import Dashboard from "@/pages/Dashboard";
+import LiveVitals from "@/pages/LiveVitals";
 import Reports from "@/pages/Reports";
 import Medicines from "@/pages/Medicines";
 import Family from "@/pages/Family";
@@ -38,6 +39,9 @@ function Router() {
       
       <Route path="/">
         <ProtectedRoute component={Dashboard} />
+      </Route>
+      <Route path="/vitals">
+        <ProtectedRoute component={LiveVitals} />
       </Route>
       <Route path="/reports">
         <ProtectedRoute component={Reports} />

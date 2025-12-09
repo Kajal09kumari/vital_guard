@@ -46,14 +46,14 @@ interface AppContextType {
   medicines: Medicine[];
   familyMembers: FamilyMember[];
   isWatchConnected: boolean;
-  login: (email: string) => Promise<void>;
+  login: (email: string, name?: string) => Promise<void>;
   logout: () => void;
   toggleWatchConnection: () => void;
   addMedicine: (med: Omit<Medicine, "id">) => void;
   removeMedicine: (id: string) => void;
   addFamilyMember: (member: Omit<FamilyMember, "id">) => void;
   removeFamilyMember: (id: string) => void;
-  notifications: string[]; // Add notifications
+  notifications: string[];
   addNotification: (msg: string) => void;
 }
 
@@ -63,7 +63,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [isWatchConnected, setIsWatchConnected] = useState(true); // Default to connected for "look like this"
+  const [isWatchConnected, setIsWatchConnected] = useState(true);
   const [notifications, setNotifications] = useState<string[]>([]);
   
   const [medicines, setMedicines] = useState<Medicine[]>([
@@ -93,7 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUser(JSON.parse(storedUser));
         setIsAuthenticated(true);
       } else {
-         // Auto-login for demo purposes if no user, to show the dashboard immediately as per request "make it look like this"
+         // Auto-login for demo purposes if no user
          const demoUser = { id: "123", name: "John Doe", email: "john@vitalguard.com", role: "user" as const };
          setUser(demoUser);
          setIsAuthenticated(true);
@@ -125,10 +125,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [isWatchConnected]);
 
-  const login = async (email: string) => {
+  const login = async (email: string, name?: string) => {
     setIsLoading(true);
     await new Promise(resolve => setTimeout(resolve, 1000));
-    const newUser: User = { id: "123", name: "John Doe", email, role: "user" };
+    const newUser: User = { id: "123", name: name || "John Doe", email, role: "user" };
     setUser(newUser);
     setIsAuthenticated(true);
     localStorage.setItem("vitalguard_user", JSON.stringify(newUser));
