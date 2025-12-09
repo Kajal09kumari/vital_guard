@@ -64,7 +64,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isWatchConnected, setIsWatchConnected] = useState(true);
-  const [notifications, setNotifications] = useState<string[]>([]);
+  const [notifications, setNotifications] = useState<string[]>([
+    "Time to take Metformin (500mg) - 08:00 AM",
+    "Weekly health report is ready",
+    "High stress detected yesterday evening"
+  ]);
   
   const [medicines, setMedicines] = useState<Medicine[]>([
     { id: "1", name: "Metformin", dosage: "500mg", frequency: "Daily", time: "08:00" },

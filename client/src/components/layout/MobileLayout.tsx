@@ -72,7 +72,9 @@ export function MobileLayout({ children, title }: { children: React.ReactNode; t
                   <div className="mt-auto p-4 border-t border-slate-100">
                     <div className="flex items-center gap-3 px-3 py-3 mb-2">
                        <Avatar className="h-10 w-10 border border-slate-200">
-                        <AvatarFallback className="bg-blue-100 text-blue-700 font-medium">JD</AvatarFallback>
+                        <AvatarFallback className="bg-blue-100 text-blue-700 font-medium">
+                          {user?.name ? user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : "JD"}
+                        </AvatarFallback>
                       </Avatar>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-slate-900 truncate">{user?.name || "John Doe"}</p>
@@ -129,7 +131,9 @@ export function MobileLayout({ children, title }: { children: React.ReactNode; t
                             <div className="mt-1 h-2 w-2 rounded-full bg-blue-500 shrink-0" />
                             <p className="text-sm text-slate-600">{note}</p>
                           </div>
-                          <p className="text-[10px] text-slate-400 mt-2 pl-5">Just now</p>
+                          <p className="text-[10px] text-slate-400 mt-2 pl-5">
+                            {i === 0 ? "2 mins ago" : i === 1 ? "2 hours ago" : "Yesterday"}
+                          </p>
                         </div>
                       ))}
                     </div>
@@ -145,7 +149,9 @@ export function MobileLayout({ children, title }: { children: React.ReactNode; t
 
             <Link href="/settings">
               <Avatar className="h-8 w-8 cursor-pointer border border-slate-200">
-                 <AvatarFallback className="bg-purple-100 text-purple-700 text-xs font-bold">JD</AvatarFallback>
+                 <AvatarFallback className="bg-purple-100 text-purple-700 text-xs font-bold">
+                    {user?.name ? user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : "JD"}
+                 </AvatarFallback>
               </Avatar>
             </Link>
           </div>
