@@ -46,9 +46,11 @@ interface AppContextType {
   medicines: Medicine[];
   familyMembers: FamilyMember[];
   isWatchConnected: boolean;
+  isStreamPaused: boolean; // New state
   login: (email: string, name?: string) => Promise<void>;
   logout: () => void;
   toggleWatchConnection: () => void;
+  toggleStreamPause: () => void; // New action
   addMedicine: (med: Omit<Medicine, "id">) => void;
   removeMedicine: (id: string) => void;
   addFamilyMember: (member: Omit<FamilyMember, "id">) => void;
@@ -64,17 +66,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isWatchConnected, setIsWatchConnected] = useState(true);
+  const [isStreamPaused, setIsStreamPaused] = useState(false); // Initialize pause state
   const [notifications, setNotifications] = useState<string[]>([
     "Time to take Metformin (500mg) - 08:00 AM",
     "Weekly health report is ready",
     "High stress detected yesterday evening"
   ]);
-  
+
+  /* 
   const [medicines, setMedicines] = useState<Medicine[]>([
     { id: "1", name: "Metformin", dosage: "500mg", frequency: "Daily", time: "08:00" },
     { id: "2", name: "Lisinopril", dosage: "10mg", frequency: "Daily", time: "20:00" },
   ]);
-  
+  */
+  const [medicines, setMedicines] = useState<Medicine[]>([]);
+
+  // Fetch medicines on load
+  useEffect(() => {
+    fetch("/api/medicines")
+      .then(res => res.json())
+      .then(data => setMedicines(data))
+      .catch(err => console.error("Failed to fetch medicines", err));
+  }, []);
+
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([
     { id: "1", name: "Sarah (Wife)", relation: "Wife", permissions: { viewVitals: true, viewReports: true, viewMedicines: true } }
   ]);
@@ -86,7 +100,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     { type: "oxygen", value: 98, unit: "%", timestamp: new Date(), status: "normal", trend: "- 0% vs last week" },
     { type: "sleep", value: 6.5, unit: "HRS", timestamp: new Date(), status: "warning", trend: "↓ 1.5h vs last week" },
   ]);
-  
+
   const { toast } = useToast();
 
   // Simulate loading user
@@ -97,10 +111,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUser(JSON.parse(storedUser));
         setIsAuthenticated(true);
       } else {
-         // Auto-login for demo purposes if no user
-         const demoUser = { id: "123", name: "John Doe", email: "john@vitalguard.com", role: "user" as const };
-         setUser(demoUser);
-         setIsAuthenticated(true);
+        // Auto-login for demo purposes if no user
+        const demoUser = { id: "123", name: "John Doe", email: "john@vitalguard.com", role: "user" as const };
+        setUser(demoUser);
+        setIsAuthenticated(true);
       }
       setIsLoading(false);
     }, 1000);
@@ -110,14 +124,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Simulate Watch Data Stream
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    if (isWatchConnected) {
+    // Check both connection and paused state
+    if (isWatchConnected && !isStreamPaused) {
       interval = setInterval(() => {
         setVitals(prev => prev.map(v => {
           if (v.type === "heart_rate") {
             const val = 70 + Math.floor(Math.random() * 10);
             return { ...v, value: val, status: val > 100 ? "warning" : "normal" };
           }
-           if (v.type === "glucose") {
+          if (v.type === "glucose") {
             // Slight fluctuations
             const val = 100 + Math.floor(Math.random() * 10);
             return { ...v, value: val, status: val > 140 ? "warning" : "normal" };
@@ -127,7 +142,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }, 3000);
     }
     return () => clearInterval(interval);
-  }, [isWatchConnected]);
+  }, [isWatchConnected, isStreamPaused]); // Add isStreamPaused dependency
 
   const login = async (email: string, name?: string) => {
     setIsLoading(true);
@@ -155,15 +170,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const addMedicine = (med: Omit<Medicine, "id">) => {
-    const newMed = { ...med, id: Math.random().toString() };
-    setMedicines([...medicines, newMed]);
-    toast({ title: "Medicine Added", description: `${med.name} added to schedule` });
+  const toggleStreamPause = () => {
+    setIsStreamPaused(!isStreamPaused);
+    toast({
+      title: !isStreamPaused ? "Monitoring Paused" : "Monitoring Resumed",
+      description: !isStreamPaused ? "Real-time data stream paused" : "Receiving live updates",
+    });
   };
 
-  const removeMedicine = (id: string) => {
-    setMedicines(medicines.filter(m => m.id !== id));
-    toast({ title: "Medicine Removed" });
+  const addMedicine = async (med: Omit<Medicine, "id">) => {
+    try {
+      const res = await fetch("/api/medicines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(med)
+      });
+      if (res.ok) {
+        const newMed = await res.json();
+        setMedicines([...medicines, newMed]);
+        toast({ title: "Medicine Added", description: `${med.name} added to schedule` });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to add medicine", variant: "destructive" });
+    }
+  };
+
+  const removeMedicine = async (id: string) => {
+    try {
+      await fetch(`/api/medicines/${id}`, { method: "DELETE" });
+      setMedicines(medicines.filter(m => m.id !== id));
+      toast({ title: "Medicine Removed" });
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to remove medicine", variant: "destructive" });
+    }
   };
 
   const addFamilyMember = (member: Omit<FamilyMember, "id">) => {
@@ -175,15 +214,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setFamilyMembers(familyMembers.filter(m => m.id !== id));
     toast({ title: "Family Member Removed" });
   };
-  
+
   const addNotification = (msg: string) => {
     setNotifications(prev => [msg, ...prev]);
   };
 
   return (
     <AppContext.Provider value={{
-      user, isAuthenticated, isLoading, vitals, medicines, familyMembers, isWatchConnected, notifications,
-      login, logout, toggleWatchConnection, addMedicine, removeMedicine, addFamilyMember, removeFamilyMember, addNotification
+      user, isAuthenticated, isLoading, vitals, medicines, familyMembers, isWatchConnected, notifications, isStreamPaused,
+      login, logout, toggleWatchConnection, toggleStreamPause, addMedicine, removeMedicine, addFamilyMember, removeFamilyMember, addNotification
     }}>
       {children}
     </AppContext.Provider>

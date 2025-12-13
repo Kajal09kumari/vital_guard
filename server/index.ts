@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -60,6 +61,10 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Initialize CyborgDB asynchronously (dynamic import handles missing module gracefully)
+  const { initCyborgDB } = await import("./db_cyborg");
+  await initCyborgDB();
+
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
@@ -89,7 +94,7 @@ app.use((req, res, next) => {
     {
       port,
       host: "0.0.0.0",
-      reusePort: true,
+      // reusePort: true,
     },
     () => {
       log(`serving on port ${port}`);
